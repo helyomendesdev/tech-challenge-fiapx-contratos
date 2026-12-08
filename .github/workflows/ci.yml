@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop, feature/*, fix/*, feat/*]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  validate-asyncapi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Valida AsyncAPI
+        run: npx --yes @asyncapi/cli@latest validate asyncapi.yaml
+      - name: SonarCloud scan
+        env:
+          SONAR_TOKEN: ${ secrets.SONAR_TOKEN }
+        if: ${ env.SONAR_TOKEN != '' }
+        uses: SonarSource/sonarqube-scan-action@2f77a1ec69fb1d595b06f35ab27e97605bdef703 # v5
+        env:
+          SONAR_HOST_URL: https://sonarcloud.io

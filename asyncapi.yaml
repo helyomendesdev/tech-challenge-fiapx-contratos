@@ -1,0 +1,85 @@
+# Contratos de eventos FIAP X (Fase 5) - ESBOCO (dono: Luis/luisfmontes)
+# Payloads conforme Fase-5-esqueleto-spec.md secao 5b (Helo, 08/12/2026).
+asyncapi: 2.6.0
+info:
+  title: FIAP X - Contratos de Eventos
+  version: 0.1.0
+  description: |
+    Eventos do processamento de videos. Envelope comum:
+    messageId (idempotencia/Inbox), occurredAt (UTC), serviceName.
+    Tracing W3C via headers da mensagem SQS. DLQ com maxReceiveCount 3 (proposta).
+servers:
+  sqs:
+    url: https://sqs.sa-east-1.amazonaws.com
+    protocol: sqs
+channels:
+  video.uploaded:
+    description: Outbox do servico video -> SQS (novo video registrado)
+    subscribe:
+      operationId: onVideoUploaded
+      message:
+        name: VideoUploaded
+        payload:
+          type: object
+          required: [messageId, occurredAt, serviceName, videoId, userId, s3Key, fpsPlan]
+          properties:
+            messageId: {type: string, format: uuid}
+            occurredAt: {type: string, format: date-time}
+            serviceName: {type: string}
+            videoId: {type: string, format: uuid}
+            userId: {type: string}
+            s3Key: {type: string}
+            originalFilename: {type: string}
+            contentType: {type: string}
+            sizeBytes: {type: integer}
+            fpsPlan: {type: integer, default: 1, description: fps herdado do prototipo}
+  video.processingStarted:
+    subscribe:
+      operationId: onVideoProcessingStarted
+      message:
+        name: VideoProcessingStarted
+        payload:
+          type: object
+          required: [messageId, occurredAt, serviceName, videoId]
+          properties:
+            messageId: {type: string, format: uuid}
+            occurredAt: {type: string, format: date-time}
+            serviceName: {type: string}
+            videoId: {type: string, format: uuid}
+            messageIdRef: {type: string, format: uuid}
+  video.processingCompleted:
+    subscribe:
+      operationId: onVideoProcessingCompleted
+      message:
+        name: VideoProcessingCompleted
+        payload:
+          type: object
+          required: [messageId, occurredAt, serviceName, videoId, frameCount, zipS3Key]
+          properties:
+            messageId: {type: string, format: uuid}
+            occurredAt: {type: string, format: date-time}
+            serviceName: {type: string}
+            videoId: {type: string, format: uuid}
+            messageIdRef: {type: string, format: uuid}
+            frameCount: {type: integer}
+            zipS3Key: {type: string}
+            zipSizeBytes: {type: integer}
+            durationMs: {type: integer}
+  video.processingFailed:
+    description: Tambem publicado na DLQ -> consumido pelo notification (e-mail)
+    subscribe:
+      operationId: onVideoProcessingFailed
+      message:
+        name: VideoProcessingFailed
+        payload:
+          type: object
+          required: [messageId, occurredAt, serviceName, videoId, errorCode, errorMessage]
+          properties:
+            messageId: {type: string, format: uuid}
+            occurredAt: {type: string, format: date-time}
+            serviceName: {type: string}
+            videoId: {type: string, format: uuid}
+            messageIdRef: {type: string, format: uuid}
+            errorCode: {type: string}
+            errorMessage: {type: string}
+            retryCount: {type: integer}
